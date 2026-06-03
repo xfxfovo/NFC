@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh auth *)",
+      "Bash(npm --version)",
+      "Bash(npx --yes netlify-cli deploy --prod)",
+      "Bash(zip -r site.zip index.html)",
+      "Bash(curl -s -X POST \"https://api.netlify.com/api/v1/sites\" -H \"Content-Type: application/zip\" -H \"Accept: application/json\" --data-binary \"@site.zip\")",
+      "Bash(node -e ' *)",
+      "Bash(curl -s -X POST https://api.netlify.com/api/v1/sites -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{\"name\":\"nfc-activity\",\"custom_domain\":null}')",
+      "Bash(npx --yes surge .)",
+      "Bash(npx --yes localtunnel --port 8080)",
+      "Bash(python3 -m http.server 8080)",
+      "Bash(jobs -l)",
+      "WebFetch(domain:heavy-kings-roll.loca.lt)",
+      "Bash(curl -s https://api.ipify.org)",
+      "Bash(curl -s https://ifconfig.me)",
+      "Bash(cmd.exe /c start https://app.netlify.com/drop)",
+      "Bash(node *)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git config *)"
+    ]
+  }
+}

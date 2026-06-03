@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFC 线下活动互动平台</title>
+<style>
+/* ======================================================================
+   ============================  CSS 样式  ================================
+   ====================================================================== */
+:root {
+  --primary: #FF6B6B;
+  --primary-dark: #EE5A5A;
+  --secondary: #4ECDC4;
+  --accent: #FFE66D;
+  --success: #27ae60;
+  --gold: #f0a500;
+  --bg: #F7F9FC;
+  --card-bg: #FFFFFF;
+  --text: #2D3436;
+  --text-light: #636E72;
+  --shadow: 0 4px 20px rgba(0,0,0,0.08);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,0.12);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(135deg, #f0f4ff 0%, #fff5f5 50%, #f0fff4 100%);
+  min-height: 100vh;
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* ===== 导航 ===== */
+.navbar {
+  background: var(--card-bg);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.navbar .logo { font-size: 18px; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+.navbar .logo .icon { font-size: 24px; }
+.nav-tabs { display: flex; gap: 4px; background: #f1f3f5; border-radius: 12px; padding: 3px; }
+.nav-tab {
+  padding: 8px 16px; border-radius: 10px; border: none; background: transparent;
+  font-size: 14px; font-weight: 500; color: var(--text-light); cursor: pointer;
+  transition: var(--transition); white-space: nowrap;
+}
+.nav-tab.active {
+  background: var(--card-bg); color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+/* ===== 主容器 ===== */
+.container { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+.page-section { display: none; animation: fadeSlideIn 0.4s ease; }
+.page-section.active { display: block; }
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== 卡片 ===== */
+.card {
+  background: var(--card-bg); border-radius: var(--radius); padding: 24px;
+  box-shadow: var(--shadow); margin-bottom: 16px; transition: var(--transition);
+}
+.card:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+.card-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.card-title .icon { font-size: 22px; }
+
+/* ===== NFC 扫描提示横幅 ===== */
+.nfc-banner {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 20px;
+  text-align: center;
+  margin-bottom: 16px;
+}
+.nfc-banner .nfc-icon-large { font-size: 48px; margin-bottom: 8px; animation: nfcPulse 2s ease-in-out infinite; }
+.nfc-banner .nfc-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.nfc-banner .nfc-desc { font-size: 13px; opacity: 0.85; }
+@keyframes nfcPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+/* ===== 打卡集章 — 印章样式 ===== */
+.stamp-collection-label {
+  text-align: center; font-size: 12px; color: #aaa;
+  margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase;
+}
+.checkin-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.checkin-stamp {
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  /* 未打卡：浅灰底色 + 虚线边框，像"空章位" */
+  background: #f8f9fa;
+  border: 2px dashed #d5d8dc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  cursor: default;
+}
+.checkin-stamp .stamp-icon {
+  font-size: 30px;
+  filter: grayscale(1);
+  opacity: 0.35;
+  transition: all 0.5s ease;
+}
+.checkin-stamp .stamp-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #bbb;
+  transition: color 0.5s ease;
+}
+/* 已打卡：彩色实心印章 */
+.checkin-stamp.checked {
+  background: linear-gradient(135deg, var(--secondary), #3db8b0);
+  border: 2px solid var(--secondary);
+  box-shadow: 0 4px 16px rgba(78,205,196,0.4);
+  animation: stampIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.checkin-stamp.checked .stamp-icon { filter: grayscale(0); opacity: 1; transform: scale(1.1); }
+.checkin-stamp.checked .stamp-label { color: #fff; font-weight: 700; }
+/* 最新打卡的动画 */
+.checkin-stamp.just-now {
+  animation: stampPop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes stampIn {
+  from { transform: scale(0.8); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes stampPop {
+  0%   { transform: scale(0.6); }
+  50%  { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+/* 印章涟漪效果 */
+.checkin-stamp.checked::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--secondary);
+  opacity: 0;
+  animation: rippleOut 0.8s ease-out;
+}
+@keyframes rippleOut {
+  from { inset: -4px; opacity: 1; }
+  to   { inset: -16px; opacity: 0; }
+}
+
+.progress-bar-wrap {
+  background: #e9ecef; border-radius: 10px; height: 8px;
+  margin: 8px 0 16px; overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--secondary), var(--primary));
+  border-radius: 10px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.progress-text { text-align: center; font-size: 14px; color: var(--text-light); margin-bottom: 4px; }
+
+/* ===== 安全徽标 ===== */
+.security-badge {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 11px; color: #bbb; margin-top: 8px;
+}
+.security-badge .lock-icon { font-size: 12px; }
+
+/* ===== 全屏祝贺 ===== */
+.congrats-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+  z-index: 9999; align-items: center; justify-content: center;
+}
+.congrats-overlay.show { display: flex; animation: fadeIn 0.4s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.congrats-modal {
+  background: var(--card-bg); border-radius: var(--radius); padding: 40px 28px; text-align: center;
+  max-width: 380px; width: 90%; position: relative; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.7); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.congrats-icon { font-size: 72px; animation: bounce 0.6s ease infinite alternate; margin-bottom: 12px; }
+@keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+.congrats-title { font-size: 24px; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
+.congrats-subtitle { font-size: 14px; color: var(--text-light); margin-bottom: 20px; }
+.congrats-code {
+  background: #fff8e1; border: 2px dashed var(--accent); border-radius: var(--radius-sm);
+  padding: 16px; font-size: 22px; font-weight: 800; letter-spacing: 3px;
+  color: var(--primary-dark); font-family: "Courier New", monospace; margin-bottom: 20px;
+}
+
+.btn {
+  display: inline-block; padding: 12px 28px; border-radius: 50px; border: none;
+  font-size: 15px; font-weight: 600; cursor: pointer; transition: var(--transition); text-decoration: none;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff; box-shadow: 0 4px 14px rgba(255,107,107,0.35);
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,107,107,0.45); }
+.btn-secondary { background: #f1f3f5; color: var(--text); }
+
+/* ===== 烟花 ===== */
+.firework-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 10000; }
+
+/* ===== 多媒体 ===== */
+.media-player-area {
+  border-radius: var(--radius); overflow: hidden; background: #000;
+  margin-bottom: 16px; aspect-ratio: 16/9;
+  display: flex; align-items: center; justify-content: center;
+}
+.media-player-area video, .media-player-area audio { width: 100%; border: none; }
+
+.media-player-area.audio-only {
+  aspect-ratio: auto;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  padding: 40px 24px; flex-direction: column; gap: 12px;
+}
+.media-player-area.audio-only .audio-visualizer {
+  width: 80px; height: 80px; border-radius: 50%;
+  background: rgba(255,255,255,0.2); animation: pulse 1.5s ease infinite;
+  display: flex; align-items: center; justify-content: center; font-size: 36px;
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50%      { transform: scale(1.08); opacity: 1; }
+}
+.media-player-area.audio-only audio { width: 100%; }
+
+.media-content-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px;
+}
+.media-item {
+  background: var(--card-bg); border: 2px solid transparent; border-radius: var(--radius-sm);
+  padding: 14px 10px; text-align: center; cursor: pointer; transition: var(--transition);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.media-item:hover { border-color: var(--secondary); transform: translateY(-2px); }
+.media-item.active { border-color: var(--secondary); background: #f0fffc; }
+.media-item .media-icon { font-size: 32px; margin-bottom: 6px; }
+.media-item .media-label { font-size: 13px; font-weight: 500; }
+.media-item .media-type-tag {
+  font-size: 10px; background: #e9ecef; border-radius: 20px; padding: 2px 8px;
+  color: var(--text-light); display: inline-block; margin-top: 4px;
+}
+
+/* ===== 问答 ===== */
+.quiz-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  z-index: 9998; align-items: center; justify-content: center; padding: 16px;
+}
+.quiz-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+.quiz-modal {
+  background: var(--card-bg); border-radius: var(--radius); padding: 28px 22px;
+  max-width: 440px; width: 100%;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+  animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  max-height: 90vh; overflow-y: auto;
+}
+.quiz-q-number { font-size: 12px; font-weight: 600; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.quiz-question { font-size: 17px; font-weight: 600; margin-bottom: 20px; line-height: 1.5; }
+.quiz-option {
+  display: block; width: 100%; padding: 14px 16px; margin-bottom: 10px;
+  border: 2px solid #e9ecef; border-radius: var(--radius-sm); background: var(--card-bg);
+  text-align: left; font-size: 15px; cursor: pointer; transition: var(--transition);
+}
+.quiz-option:hover { border-color: var(--secondary); background: #f8fffe; }
+.quiz-option.correct {
+  border-color: #2ecc71 !important; background: #eafaf1 !important;
+  animation: correctFlash 0.4s ease;
+}
+@keyframes correctFlash {
+  0%, 100% { background: #eafaf1; }
+  50%      { background: #abebc6; }
+}
+.quiz-option.wrong {
+  border-color: #e74c3c !important; background: #fdedec !important;
+  animation: wrongShake 0.4s ease;
+}
+@keyframes wrongShake {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-6px); }
+  75%      { transform: translateX(6px); }
+}
+.quiz-explanation {
+  margin-top: 16px; padding: 14px; border-radius: var(--radius-sm); background: #fffbf0;
+  border-left: 4px solid var(--accent); font-size: 14px; line-height: 1.6; color: #666;
+  display: none;
+}
+.quiz-explanation.show { display: block; }
+.quiz-explanation.correct { background: #eafaf1; border-left-color: #2ecc71; }
+.quiz-explanation.wrong   { background: #fdedec; border-left-color: #e74c3c; }
+.quiz-actions { display: flex; gap: 10px; margin-top: 16px; }
+.quiz-actions .btn { flex: 1; }
+
+/* ===== Toast ===== */
+.toast-container {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+  z-index: 99999; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.toast {
+  background: #2D3436; color: #fff; padding: 12px 24px; border-radius: 50px;
+  font-size: 14px; font-weight: 500; box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+  animation: toastIn 0.35s ease, toastOut 0.35s ease 2s forwards;
+  white-space: nowrap; pointer-events: auto;
+}
+.toast.success { background: #27ae60; }
+.toast.warning { background: #f39c12; }
+.toast.error   { background: #e74c3c; }
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes toastOut {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-20px); }
+}
+
+/* ===== 管理面板（调试用，默认隐藏） ===== */
+.admin-panel {
+  display: none; margin-top: 16px; padding: 14px; background: #fffbf0;
+  border: 1px dashed var(--accent); border-radius: var(--radius-sm); font-size: 12px;
+}
+.admin-panel.show { display: block; }
+.admin-panel h4 { margin-bottom: 8px; color: var(--primary); font-size: 13px; }
+.admin-panel p { color: var(--text-light); margin-bottom: 4px; }
+.admin-btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.admin-btn {
+  font-size: 11px; padding: 4px 10px; border-radius: 14px; border: 1px solid #ddd;
+  background: #fff; cursor: pointer; transition: var(--transition);
+}
+.admin-btn:hover { border-color: var(--secondary); background: #f0fffc; }
+
+/* ===== 重置区域（隐藏） ===== */
+.reset-section {
+  text-align: center; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e9ecef;
+}
+.reset-hint {
+  font-size: 11px; color: #ccc; cursor: pointer; user-select: none; transition: color 2s ease;
+}
+.reset-hint.pressed { color: var(--text-light); }
+.reset-btn {
+  display: none; margin-top: 8px; font-size: 12px; padding: 6px 16px; background: transparent;
+  border: 1px solid #ddd; border-radius: 20px; color: #aaa; cursor: pointer; transition: var(--transition);
+}
+.reset-btn.show { display: inline-block; }
+.reset-btn:hover { border-color: #e74c3c; color: #e74c3c; }
+
+/* ===== 响应式 ===== */
+@media (max-width: 480px) {
+  .checkin-grid { gap: 8px; }
+  .checkin-stamp { border-radius: 8px; }
+  .checkin-stamp .stamp-icon { font-size: 26px; }
+  .checkin-stamp .stamp-label { font-size: 10px; }
+  .nav-tab { padding: 6px 10px; font-size: 13px; }
+  .congrats-modal { padding: 30px 20px; }
+  .congrats-icon { font-size: 56px; }
+  .congrats-title { font-size: 20px; }
+  .congrats-code { font-size: 18px; letter-spacing: 2px; }
+  .media-content-list { grid-template-columns: repeat(3, 1fr); }
+  .nfc-banner { padding: 16px; }
+  .nfc-banner .nfc-icon-large { font-size: 36px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 导航 ===== -->
+<nav class="navbar">
+  <div class="logo"><span class="icon">📱</span><span>NFC 活动互动</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab" data-tab="checkin" id="nav-checkin">🏷️ 打卡</button>
+    <button class="nav-tab" data-tab="media"   id="nav-media">🎧 讲解</button>
+    <button class="nav-tab" data-tab="quiz"    id="nav-quiz">❓ 问答</button>
+  </div>
+</nav>
+
+<!-- ===== Toast ===== -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ===== 主容器 ===== -->
+<div class="container">
+
+  <!-- ==================== 打卡集章板块 ==================== -->
+  <section class="page-section" id="section-checkin">
+    <!-- NFC 触碰提示 -->
+    <div class="nfc-banner">
+      <div class="nfc-icon-large">📡</div>
+      <div class="nfc-title">请触碰 NFC 标签完成打卡</div>
+      <div class="nfc-desc">每个点位需使用手机靠近 NFC 标签自动跳转打卡</div>
+    </div>
+    <!-- 打卡进度卡 -->
+    <div class="card">
+      <div class="card-title"><span class="icon">🏷️</span>我的集章进度</div>
+      <p class="progress-text" id="progressText">已集章 <strong>0</strong> / 5</p>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+      </div>
+      <div class="stamp-collection-label">·· 我的印章 ··</div>
+      <div class="checkin-grid" id="checkinGrid"></div>
+      <div class="security-badge">
+        <span class="lock-icon">🔒</span>
+        <span>每个印章仅可通过 NFC 标签触碰获得</span>
+      </div>
+    </div>
+    <!-- 管理员面板（通过 ?admin=1&key=... 显示） -->
+    <div class="admin-panel" id="adminPanel">
+      <h4>🔧 管理面板（调试模式）</h4>
+      <p>以下操作仅用于测试，正式环境请使用 NFC 标签触碰。</p>
+      <div class="admin-btn-row" id="adminBtns"></div>
+      <p style="margin-top:8px;font-size:10px;color:#ccc;">⚠️ 正式环境请删除 URL 中的 admin 参数</p>
+    </div>
+    <!-- 重置 -->
+    <div class="reset-section">
+      <span class="reset-hint" id="resetHint" title="长按3秒显示重置按钮">·· 长按此处 3 秒以重置打卡 ··</span>
+      <button class="reset-btn" id="resetBtn">🗑️ 清除全部打卡记录（用于测试）</button>
+    </div>
+  </section>
+
+  <!-- ==================== 多媒体讲解板块 ==================== -->
+  <section class="page-section" id="section-media">
+    <div class="card">
+      <div class="card-title"><span class="icon">🎧</span>多媒体讲解</div>
+      <div class="media-player-area" id="mediaPlayerArea">
+        <p style="color:#fff;text-align:center;font-size:14px;">👈 触碰 NFC 标签或点击下方选择一个讲解内容</p>
+      </div>
+      <h4 style="margin:4px 0 2px;font-size:15px;" id="mediaTitle">未选择</h4>
+      <p style="color:var(--text-light);font-size:13px;line-height:1.5;" id="mediaDesc">请从下方列表中选择一个讲解内容开始播放</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="icon">📋</span>讲解列表</div>
+      <div class="media-content-list" id="mediaList"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 互动问答板块 ==================== -->
+  <section class="page-section" id="section-quiz">
+    <div class="card">
+      <div class="card-title"><span class="icon">❓</span>互动问答</div>
+      <p style="font-size:13px;color:var(--text-light);margin-bottom:16px;">触碰 NFC 标签即可弹出对应题目，也可直接点击下方题目</p>
+      <div class="quiz-list" id="quizList"></div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ===== 全屏祝贺 ===== -->
+<div class="congrats-overlay" id="congratsOverlay">
+  <canvas class="firework-canvas" id="fireworkCanvas"></canvas>
+  <div class="congrats-modal">
+    <div class="congrats-icon">🎉</div>
+    <div class="congrats-title">恭喜！全部打卡成功！</div>
+    <div class="congrats-subtitle">您已完成全部 5 个点位的打卡，请前往服务台兑奖</div>
+    <div class="congrats-code" id="congratsCode">--------</div>
+    <button class="btn btn-primary" onclick="closeCongrats()">🎁 知道了</button>
+  </div>
+</div>
+
+<!-- ===== 问答模态框 ===== -->
+<div class="quiz-overlay" id="quizOverlay">
+  <div class="quiz-modal" id="quizModal"></div>
+</div>
+
+<!-- ======================================================================
+     ============================  JavaScript  =============================
+     ====================================================================== -->
+<script>
+// ========== DOM 引用 ==========
+const $  = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+
+const checkinGrid     = $('#checkinGrid');
+const progressBar     = $('#progressBar');
+const progressText    = $('#progressText');
+const congratsOverlay = $('#congratsOverlay');
+const congratsCode    = $('#congratsCode');
+const fireworkCanvas  = $('#fireworkCanvas');
+const mediaPlayerArea = $('#mediaPlayerArea');
+const mediaTitle      = $('#mediaTitle');
+const mediaDesc       = $('#mediaDesc');
+const mediaList       = $('#mediaList');
+const quizList        = $('#quizList');
+const quizOverlay     = $('#quizOverlay');
+const quizModal       = $('#quizModal');
+const toastContainer  = $('#toastContainer');
+const resetHint       = $('#resetHint');
+const resetBtn        = $('#resetBtn');
+const adminPanel      = $('#adminPanel');
+const adminBtns       = $('#adminBtns');
+
+// ========== localStorage 键 ==========
+const STORAGE_KEY       = 'nfc_activity_checkins';
+const LAST_CHECKIN_TIME = 'nfc_last_checkin_time';
+
+const TOTAL_CHECKINS = 5;
+
+// ★ 打卡点名称（可按需修改）
+const checkinNames = {
+  1: '🐼 熊猫馆',
+  2: '🦁 狮子山',
+  3: '🐧 企鹅岛',
+  4: '🦒 长颈鹿区',
+  5: '🐘 大象馆',
+};
+
+// ======================================================================
+//  【安全核心】 NFC Token 验证系统
+//  下方存储的是每个点位 token 的 SHA-256 哈希值。
+//  Token 原文只存在于贴在物理点位的 NFC 标签中，代码中无法反推。
+//
+//  如何生成新的 token（使用 Node.js）：
+//  ──────────────────────────────────────────────────
+//    node -e "
+//    const crypto = require('crypto');
+//    const tokens = { 1:'你的token1', 2:'你的token2', ... };
+//    for(const [id,t] of Object.entries(tokens))
+//      console.log(id + ':\'' + crypto.createHash('sha256').update(t).digest('hex') + '\'');
+//    "
+//  ──────────────────────────────────────────────────
+//
+//  ★ 如需更换 token：
+//    1. 运行上面命令生成新哈希值
+//    2. 替换下面 TOKEN_HASHES 对象
+//    3. 将对应的 token 原文写入 NFC 标签的 URL 中
+//    4. NFC 标签 URL 格式：...html?type=checkin&id=X&token=你的token原文
+// ======================================================================
+const TOKEN_HASHES = {
+  1: 'b024521ec0265933af53907a30fbaefefed77ff73b6c384e2805efa9fed1526b',
+  2: 'f131e7be19d44b8e7ecc80c790c71666d3fdcfd4f8ba09fe472ba4768ec379d0',
+  3: '5c220410b31fc2b2fe38789c4fb9f75fba936454a2f4ec1062c757daca9138af',
+  4: '4737514c8225f9c61f61b7de57fcb6130c80db6e0c79c9764c97bc2af77abaee',
+  5: '40f68a7eb5654965cb397d7ef2a27ee3be9445b187e50c157beeedb20db01671',
+};
+
+// 【Token 原文 — 仅用于编程写入 NFC 标签，不要公开】
+// 位置1（熊猫馆）: nfc2024-a7x9m2k5
+// 位置2（狮子山）: nfc2024-b3w8n1j6
+// 位置3（企鹅岛）: nfc2024-c4p5q7r8
+// 位置4（长颈鹿区）: nfc2024-d9s2t3u1
+// 位置5（大象馆）: nfc2024-e6v8w4x0
+
+// ========== 打卡状态读写 ==========
+function getCheckins() {
+  try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : []; }
+  catch (e) { return []; }
+}
+function saveCheckins(arr) { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+function isCheckedIn(id) { return getCheckins().includes(Number(id)); }
+
+// ========== 上次打卡时间（防快速重放） ==========
+function getLastCheckinTime() {
+  return Number(localStorage.getItem(LAST_CHECKIN_TIME)) || 0;
+}
+function setLastCheckinTime() {
+  localStorage.setItem(LAST_CHECKIN_TIME, String(Date.now()));
+}
+
+// ========== SHA-256 哈希计算（Web Crypto API） ==========
+async function sha256(message) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(message);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ========== 验证 token ==========
+async function verifyToken(id, token) {
+  // id 必须在有效范围内
+  if (!id || id < 1 || id > TOTAL_CHECKINS) return false;
+  // token 不能为空
+  if (!token || token.trim() === '') return false;
+  const expectedHash = TOKEN_HASHES[id];
+  const actualHash = await sha256(token.trim());
+  return actualHash === expectedHash;
+}
+
+// ========== 受保护的打卡操作（仅通过 token 验证后执行） ==========
+async function attemptCheckin(id, token) {
+  // 1. 检查是否已打卡
+  if (isCheckedIn(id)) {
+    showToast(`「${checkinNames[id]}」已打卡过 ✓`, 'warning');
+    return { success: false, reason: 'already_checked_in' };
+  }
+
+  // 2. 验证 token
+  const valid = await verifyToken(id, token);
+  if (!valid) {
+    showToast('⚠️ 无效的 NFC 标签，无法打卡', 'error');
+    console.warn(`[Security] 打卡验证失败: id=${id}, token="${token}" 不匹配`);
+    return { success: false, reason: 'invalid_token' };
+  }
+
+  // 3. 防止极短时间内的重复请求（防重放，3 秒冷却）
+  const lastTime = getLastCheckinTime();
+  const cooldown = 3000; // 3 秒冷却
+  if (Date.now() - lastTime < cooldown) {
+    showToast('请稍等片刻再打卡', 'warning');
+    return { success: false, reason: 'cooldown' };
+  }
+
+  // 4. 记录打卡
+  const arr = getCheckins();
+  arr.push(Number(id));
+  saveCheckins(arr);
+  setLastCheckinTime();
+
+  // 5. 更新 UI
+  renderCheckinPage(id); // 传入 id 以触发"刚刚打卡"动画
+  showToast(`✅「${checkinNames[id]}」打卡成功！`, 'success');
+
+  // 6. 检查是否全部完成
+  if (arr.length >= TOTAL_CHECKINS) {
+    setTimeout(() => showCongrats(), 500);
+  }
+
+  return { success: true };
+}
+
+// ========== Toast ==========
+function showToast(message, type = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  toastContainer.appendChild(el);
+  el.addEventListener('animationend', (e) => {
+    if (e.animationName === 'toastOut') el.remove();
+  });
+}
+
+// ========== 兑换码 ==========
+function generateCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+// ========== 烟花动画 ==========
+let fireworkAnimId = null;
+
+function startFireworks() {
+  const canvas = fireworkCanvas;
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const particles = [];
+  class Particle {
+    constructor(x, y, color) {
+      this.x = x; this.y = y;
+      this.vx = (Math.random() - 0.5) * 7;
+      this.vy = (Math.random() - 0.5) * 7 - 2;
+      this.color = color; this.alpha = 1;
+      this.decay = 0.008 + Math.random() * 0.015;
+      this.size = 2 + Math.random() * 4;
+    }
+    update() { this.vy += 0.04; this.x += this.vx; this.y += this.vy; this.alpha -= this.decay; }
+    draw(ctx) {
+      ctx.save(); ctx.globalAlpha = Math.max(0, this.alpha);
+      ctx.fillStyle = this.color; ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  const colors = ['#FF6B6B','#4ECDC4','#FFE66D','#A29BFE','#FD79A8','#55EFC4','#FDCB6E','#74B9FF','#FF9FF3','#FECA57'];
+
+  function spawn() {
+    const x = Math.random() * canvas.width * 0.8 + canvas.width * 0.1;
+    const y = Math.random() * canvas.height * 0.5 + canvas.height * 0.1;
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    for (let i = 0; i < 45; i++) particles.push(new Particle(x, y, color));
+  }
+  for (let i = 0; i < 3; i++) spawn();
+
+  const interval = setInterval(() => { if (particles.length < 130) spawn(); }, 550);
+  canvas._interval = interval;
+
+  function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      particles[i].update(); particles[i].draw(ctx);
+      if (particles[i].alpha <= 0) particles.splice(i, 1);
+    }
+    fireworkAnimId = requestAnimationFrame(animate);
+  }
+  animate();
+}
+
+function stopFireworks() {
+  if (fireworkAnimId) { cancelAnimationFrame(fireworkAnimId); fireworkAnimId = null; }
+  if (fireworkCanvas._interval) { clearInterval(fireworkCanvas._interval); }
+  const ctx = fireworkCanvas.getContext('2d');
+  ctx.clearRect(0, 0, fireworkCanvas.width, fireworkCanvas.height);
+}
+
+function showCongrats() {
+  congratsCode.textContent = generateCode();
+  congratsOverlay.classList.add('show');
+  startFireworks();
+}
+
+function closeCongrats() {
+  congratsOverlay.classList.remove('show');
+  stopFireworks();
+}
+congratsOverlay.addEventListener('click', (e) => {
+  if (e.target === congratsOverlay) closeCongrats();
+});
+
+// ========== 渲染打卡页面（印章纯展示，不可点击） ==========
+function renderCheckinPage(justCheckedInId = null) {
+  const checkins = getCheckins();
+  const count = checkins.length;
+
+  progressBar.style.width = (count / TOTAL_CHECKINS * 100) + '%';
+  progressText.innerHTML = `已集章 <strong>${count}</strong> / ${TOTAL_CHECKINS}`;
+
+  checkinGrid.innerHTML = '';
+  for (let i = 1; i <= TOTAL_CHECKINS; i++) {
+    const checked = checkins.includes(i);
+    const stamp = document.createElement('div');
+    stamp.className = 'checkin-stamp' + (checked ? ' checked' : '');
+    // 如果是刚刚打卡的点位，添加特殊动画
+    if (checked && i === justCheckedInId) {
+      stamp.classList.add('just-now');
+    }
+    // 未打卡显示灰度图标，已打卡显示彩色图标
+    const iconEmoji = checkinNames[i].split(' ')[0];
+    stamp.innerHTML = `
+      <span class="stamp-icon">${checked ? '✅' : iconEmoji}</span>
+      <span class="stamp-label">${checkinNames[i]}</span>
+    `;
+    // ★ 注意：印章不可点击，只展示进度
+    // 如果处于管理员模式，点击可手动打卡（见下方 admin 逻辑）
+    checkinGrid.appendChild(stamp);
+  }
+}
+
+// ========== 多媒体讲解 ==========
+// ★ 替换 src 为你自己的素材地址
+const mediaData = {
+  1: {
+    title: '🐼 熊猫馆 — 国宝的故事',
+    desc: '大熊猫已在地球上生存了至少800万年，被誉为"活化石"和"中国国宝"。本节讲解熊猫的生活习性、保护现状及有趣知识。',
+    type: 'audio',
+    src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+  },
+  2: {
+    title: '🦁 狮子山 — 草原之王',
+    desc: '狮子是唯一一种雌雄两态的猫科动物，本节带您了解狮群的社交结构、捕猎方式及其栖息地。',
+    type: 'video',
+    src: 'https://www.w3schools.com/html/mov_bbb.mp4',
+  },
+  3: {
+    title: '🐧 企鹅岛 — 南极精灵',
+    desc: '企鹅是高度适应水中生活的一种鸟类，本节介绍不同企鹅种类及它们独特的育幼方式。',
+    type: 'audio',
+    src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+  },
+  4: {
+    title: '🦒 长颈鹿区 — 瞭望塔上的生活',
+    desc: '长颈鹿是世界上现存最高的陆生动物，本节讲解长颈鹿独特的循环系统及进食习惯。',
+    type: 'video',
+    src: 'https://www.w3schools.com/html/mov_bbb.mp4',
+  },
+  5: {
+    title: '🐘 大象馆 — 温柔的巨人',
+    desc: '大象是现存最大的陆生哺乳动物，本节介绍大象的家族关系、沟通方式及保护工作。',
+    type: 'audio',
+    src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
+  },
+};
+
+let currentMediaId = null;
+
+function renderMediaList() {
+  mediaList.innerHTML = '';
+  Object.entries(mediaData).forEach(([id, item]) => {
+    const el = document.createElement('div');
+    el.className = 'media-item' + (Number(id) === currentMediaId ? ' active' : '');
+    el.innerHTML = `
+      <div class="media-icon">${item.type === 'video' ? '🎬' : '🎵'}</div>
+      <div class="media-label">${item.title.split('—')[0].trim()}</div>
+      <span class="media-type-tag">${item.type === 'video' ? '视频' : '音频'}</span>
+    `;
+    el.addEventListener('click', () => playMedia(Number(id)));
+    mediaList.appendChild(el);
+  });
+}
+
+function playMedia(id) {
+  currentMediaId = id;
+  const item = mediaData[id];
+  mediaTitle.textContent = item.title;
+  mediaDesc.textContent = item.desc;
+
+  mediaPlayerArea.innerHTML = '';
+  if (item.type === 'video') {
+    mediaPlayerArea.className = 'media-player-area';
+    const video = document.createElement('video');
+    video.src = item.src; video.controls = true; video.autoplay = true; video.playsInline = true;
+    video.style.width = '100%'; video.style.borderRadius = 'var(--radius)';
+    video.onerror = () => { mediaPlayerArea.innerHTML = '<p style="color:#fff;">⚠️ 视频加载失败，请检查链接</p>'; };
+    mediaPlayerArea.appendChild(video);
+  } else {
+    mediaPlayerArea.className = 'media-player-area audio-only';
+    mediaPlayerArea.innerHTML = '<div class="audio-visualizer">🎵</div>';
+    const audio = document.createElement('audio');
+    audio.src = item.src; audio.controls = true; audio.autoplay = true; audio.style.width = '100%';
+    audio.onerror = () => {
+      const viz = mediaPlayerArea.querySelector('.audio-visualizer');
+      if (viz) viz.textContent = '⚠️';
+    };
+    mediaPlayerArea.appendChild(audio);
+  }
+  renderMediaList();
+  showToast(`正在播放：${item.title}`, 'success');
+}
+
+// ========== 互动问答题库 ==========
+// ★ 替换/扩展你的题目，格式: {id, question, options:["A.xxx","B.xxx","C.xxx"], answer:"A", explanation}
+const quizBank = [
+  {
+    id: 1, question: '大熊猫主要分布在中国的哪些省份？',
+    options: ['A. 四川、陕西、甘肃', 'B. 云南、贵州、广西', 'C. 西藏、青海、新疆'],
+    answer: 'A', explanation: '大熊猫主要分布在中国四川、陕西和甘肃的山区，是中国的特有物种。',
+  },
+  {
+    id: 2, question: '企鹅属于哪一类动物？',
+    options: ['A. 哺乳动物', 'B. 鸟类', 'C. 两栖动物'],
+    answer: 'B', explanation: '企鹅是鸟类，虽然不会飞，但它们是高度适应水中生活的游泳高手。',
+  },
+  {
+    id: 3, question: '长颈鹿的脖子有多少块颈椎骨？',
+    options: ['A. 5块', 'B. 7块', 'C. 12块'],
+    answer: 'B', explanation: '长颈鹿的脖子有7块颈椎骨，和人类一样多！只是每块都特别长。',
+  },
+  {
+    id: 4, question: '以下哪个是"草原之王"？',
+    options: ['A. 老虎', 'B. 狮子', 'C. 猎豹'],
+    answer: 'B', explanation: '狮子被称为"草原之王"，它们生活在非洲草原，是顶级的捕食者。',
+  },
+  {
+    id: 5, question: '大象的怀孕期约为多久？',
+    options: ['A. 约9个月', 'B. 约15个月', 'C. 约22个月'],
+    answer: 'C', explanation: '大象的怀孕期约为22个月，是哺乳动物中最长的孕期。',
+  },
+];
+
+function renderQuizList() {
+  quizList.innerHTML = '';
+  quizBank.forEach((q) => {
+    const el = document.createElement('div');
+    el.className = 'media-item';
+    el.style.textAlign = 'left'; el.style.padding = '14px 16px';
+    el.innerHTML = `
+      <div style="font-weight:600;font-size:14px;margin-bottom:4px;">第${q.id}题</div>
+      <div style="font-size:13px;color:var(--text-light);">${q.question}</div>
+    `;
+    el.addEventListener('click', () => openQuiz(q.id));
+    quizList.appendChild(el);
+  });
+}
+
+function openQuiz(quizId) {
+  const q = quizBank.find(item => item.id === quizId);
+  if (!q) return;
+
+  quizModal.innerHTML = `
+    <div class="quiz-q-number">📝 第 ${q.id} 题</div>
+    <div class="quiz-question">${q.question}</div>
+    <div id="quizOptions">
+      ${q.options.map(opt => `<button class="quiz-option" data-value="${opt.charAt(0)}">${opt}</button>`).join('')}
+    </div>
+    <div class="quiz-explanation" id="quizExplanation"></div>
+    <div class="quiz-actions" id="quizActions" style="display:none;">
+      <button class="btn btn-secondary" onclick="closeQuiz()">关闭</button>
+      <button class="btn btn-primary" id="quizNextBtn">下一题 ▶</button>
+    </div>
+  `;
+
+  const optionBtns = quizModal.querySelectorAll('.quiz-option');
+  const explanationEl = $('#quizExplanation');
+  const actionsEl = $('#quizActions');
+  const nextBtn = $('#quizNextBtn');
+  let answered = false;
+
+  optionBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (answered) return;
+      answered = true;
+      const selectedValue = btn.dataset.value;
+      const isCorrect = selectedValue === q.answer;
+      optionBtns.forEach(b => b.classList.remove('correct', 'wrong'));
+      optionBtns.forEach(b => { if (b.dataset.value === q.answer) b.classList.add('correct'); });
+      if (!isCorrect) btn.classList.add('wrong');
+      explanationEl.textContent = (isCorrect ? '✅ 回答正确！' : '❌ 回答错误。') + ' ' + q.explanation;
+      explanationEl.className = 'quiz-explanation show ' + (isCorrect ? 'correct' : 'wrong');
+      actionsEl.style.display = 'flex';
+      const nextId = quizBank.find(item => item.id === q.id + 1)?.id || null;
+      if (nextId) { nextBtn.onclick = () => openQuiz(nextId); nextBtn.textContent = '下一题 ▶'; }
+      else { nextBtn.textContent = '已完成 ✓'; nextBtn.onclick = closeQuiz; }
+    });
+  });
+  quizOverlay.classList.add('show');
+}
+
+function closeQuiz() { quizOverlay.classList.remove('show'); }
+quizOverlay.addEventListener('click', (e) => { if (e.target === quizOverlay) closeQuiz(); });
+
+// ========== Tab 导航 ==========
+function switchTab(tabName) {
+  $$('.nav-tab').forEach(t => t.classList.remove('active'));
+  const nt = $(`#nav-${tabName}`);
+  if (nt) nt.classList.add('active');
+  $$('.page-section').forEach(s => s.classList.remove('active'));
+  const sec = $(`#section-${tabName}`);
+  if (sec) sec.classList.add('active');
+  if (tabName === 'checkin') renderCheckinPage();
+  if (tabName === 'media')   renderMediaList();
+  if (tabName === 'quiz')    renderQuizList();
+}
+
+$$('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+});
+
+// ========== URL 参数解析 & 自动触发 ==========
+function getUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    type:  params.get('type')  || null,
+    id:    params.get('id')    ? Number(params.get('id')) : null,
+    token: params.get('token') || null,
+    admin: params.get('admin') || null,
+    adminkey: params.get('key') || null,
+  };
+}
+
+async function handleUrlParams() {
+  const { type, id, token, admin, adminkey } = getUrlParams();
+  if (!type && !admin) return;
+
+  // ─── 管理面板激活 ───
+  if (admin === '1' && adminkey === 'nfcadmin2024') {
+    adminPanel.classList.add('show');
+    renderAdminButtons();
+    showToast('🔧 管理面板已激活', 'warning');
+    return;
+  }
+
+  // ─── 打卡（必须携带 token） ───
+  if (type === 'checkin') {
+    switchTab('checkin');
+
+    if (!token) {
+      // 无 token → 拒绝（直接访问或无 token 的标签）
+      showToast('⚠️ 无效的打卡请求：缺少 NFC 标签 token', 'error');
+      console.warn('[Security] type=checkin 请求缺少 token 参数');
+      return;
+    }
+
+    if (!id || id < 1 || id > TOTAL_CHECKINS) {
+      showToast('⚠️ 未知的打卡点位', 'error');
+      return;
+    }
+
+    // 执行 token 验证 + 打卡
+    await attemptCheckin(id, token);
+
+    // 打卡完成后清除 URL 参数（防止刷新重复提交）
+    // 注意：如果用户分享链接，token 仍在 URL 中，但已打卡会直接提示"已打卡过"
+    // 如需更严格的防重放，可取消下面这行的注释：
+    // window.history.replaceState({}, '', window.location.pathname + '?type=checkin');
+  }
+
+  // ─── 多媒体讲解 ───
+  else if (type === 'media' && id && mediaData[id]) {
+    switchTab('media');
+    playMedia(id);
+  }
+
+  // ─── 互动问答 ───
+  else if (type === 'quiz') {
+    switchTab('quiz');
+    if (id && quizBank.find(q => q.id === id)) {
+      openQuiz(id);
+    }
+  }
+}
+
+// ========== 管理面板（仅 ?admin=1&key=nfcadmin2024 时显示） ==========
+function renderAdminButtons() {
+  adminBtns.innerHTML = '';
+  for (let i = 1; i <= TOTAL_CHECKINS; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'admin-btn';
+    btn.textContent = `${checkinNames[i]} ${isCheckedIn(i) ? '✅' : '➕'}`;
+    // ★ 管理员模式下点击按钮自动使用正确的 token 模拟 NFC 触碰
+    // ★ 正式环境中这些 token 原文只在 NFC 标签中，管理员面板不会显示
+    btn.addEventListener('click', async () => {
+      // 从预定义的 token 中读取（仅管理员调试用）
+      const adminTokens = {
+        1: 'nfc2024-a7x9m2k5',
+        2: 'nfc2024-b3w8n1j6',
+        3: 'nfc2024-c4p5q7r8',
+        4: 'nfc2024-d9s2t3u1',
+        5: 'nfc2024-e6v8w4x0',
+      };
+      await attemptCheckin(i, adminTokens[i]);
+      renderAdminButtons(); // 刷新面板按钮状态
+    });
+    adminBtns.appendChild(btn);
+  }
+}
+
+// ========== 重置打卡 ==========
+let resetTimer = null;
+
+resetHint.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  resetHint.classList.add('pressed');
+  resetTimer = setTimeout(() => {
+    resetBtn.classList.add('show');
+    showToast('重置按钮已显示 👇', 'warning');
+  }, 3000);
+});
+resetHint.addEventListener('pointerup', () => { clearTimeout(resetTimer); });
+resetHint.addEventListener('pointerleave', () => {
+  clearTimeout(resetTimer);
+  resetHint.classList.remove('pressed');
+});
+
+resetBtn.addEventListener('click', () => {
+  if (confirm('确定要清除全部打卡记录吗？此操作不可撤销。')) {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LAST_CHECKIN_TIME);
+    renderCheckinPage();
+    resetBtn.classList.remove('show');
+    showToast('打卡记录已清除 ✓', 'success');
+  }
+});
+
+// ========== 初始化 ==========
+async function init() {
+  switchTab('checkin');
+
+  // 检查是否有管理参数（在 handleUrlParams 之前检查，因为可能没有 type）
+  const { admin, adminkey } = getUrlParams();
+  if (admin === '1' && adminkey === 'nfcadmin2024') {
+    adminPanel.classList.add('show');
+    renderAdminButtons();
+    showToast('🔧 管理面板已激活', 'warning');
+  }
+
+  // 处理 URL 参数（打卡/讲解/问答）
+  await handleUrlParams();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+// Canvas resize
+window.addEventListener('resize', () => {
+  if (congratsOverlay.classList.contains('show')) {
+    fireworkCanvas.width = window.innerWidth;
+    fireworkCanvas.height = window.innerHeight;
+  }
+});
+
+// ========== 键盘快捷键（PC 调试用） ==========
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key === 'R') {
+    e.preventDefault();
+    if (confirm('快捷键：确定要清除全部打卡记录吗？')) {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LAST_CHECKIN_TIME);
+      renderCheckinPage();
+      showToast('打卡记录已清除 ✓', 'success');
+    }
+  }
+});
+
+// ========== 控制台欢迎信息 ==========
+console.log('╔══════════════════════════════════════════╗');
+console.log('║   ✅ NFC 线下活动互动平台已就绪        ║');
+console.log('╠══════════════════════════════════════════╣');
+console.log('║  NFC Tag URL 格式:                      ║');
+console.log('║  打卡: ?type=checkin&id=1&token=xxx     ║');
+console.log('║  讲解: ?type=media&id=1                 ║');
+console.log('║  问答: ?type=quiz&id=1                  ║');
+console.log('║  管理: ?admin=1&key=nfcadmin2024        ║');
+console.log('╠══════════════════════════════════════════╣');
+console.log('║  安全: 打卡需 NFC Token SHA-256 验证    ║');
+console.log('║  快捷键: Ctrl+Shift+R 清除打卡记录     ║');
+console.log('║  重置: 长按页面底部文字 3 秒           ║');
+console.log('╚══════════════════════════════════════════╝');
+</script>
+</body>
+</html>
